@@ -3,6 +3,8 @@ import { NAV_ITEMS } from "@/data/navigation";
 import { PROJECTS } from "@/data/projects";
 import { PAPERS } from "@/data/research";
 
+export const dynamic = "force-static";
+
 const BASE = "https://jinix-chacko.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
