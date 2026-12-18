@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { buildGroundedFallbackAnswer, retrieveChunks } from "@/lib/echoKnowledge";
 
 interface ChatMessage {
   id: string;
@@ -56,38 +57,52 @@ export function EchoChat({ compact = false }: { compact?: boolean }) {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/echo", {
+      const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+      const res = await fetch(`${base}/api/echo`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: trimmed }),
       });
 
-      const data = (await res.json()) as {
-        answer?: string;
-        links?: Array<{ label: string; href: string }>;
-        error?: string;
-      };
-
-      if (!res.ok || !data.answer) {
-        throw new Error(data.error || "Failed to reach Echo.");
+      if (res.ok) {
+        const data = (await res.json()) as {
+          answer?: string;
+          links?: Array<{ label: string; href: string }>;
+        };
+        if (data.answer) {
+          const reply: ChatMessage = {
+            id: `a-${Date.now()}`,
+            role: "assistant",
+            content: data.answer,
+            links: data.links,
+          };
+          setMessages((prev) => [...prev, reply]);
+          if (voiceOutput && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(data.answer.replace(/\*\*/g, ""));
+            utter.rate = 1.02;
+            window.speechSynthesis.speak(utter);
+          }
+          return;
+        }
       }
-
-      const reply: ChatMessage = {
-        id: `a-${Date.now()}`,
-        role: "assistant",
-        content: data.answer,
-        links: data.links,
-      };
-      setMessages((prev) => [...prev, reply]);
-
+      throw new Error("static-fallback");
+    } catch {
+      const retrieved = retrieveChunks(trimmed, 4);
+      const answer = buildGroundedFallbackAnswer(trimmed, retrieved);
+      const links = Array.from(
+        new Map(retrieved.map((c) => [c.route, { label: c.title, href: c.route }])).values(),
+      ).slice(0, 3);
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, role: "assistant", content: answer, links },
+      ]);
       if (voiceOutput && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(data.answer.replace(/\*\*/g, ""));
+        const utter = new SpeechSynthesisUtterance(answer.replace(/\*\*/g, ""));
         utter.rate = 1.02;
         window.speechSynthesis.speak(utter);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }

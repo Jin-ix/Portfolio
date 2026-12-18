@@ -14,7 +14,7 @@ export const PROFILE: Profile = {
   email: "jinixch@gmail.com",
   phone: "+91 9400963798",
   location: "Idukki, Kerala, India",
-  resumePath: "/resume/Jinix_Chacko Resume.pdf",
+  resumePath: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/resume/Jinix_Chacko Resume.pdf`,
   socials: [
     { label: "LinkedIn", href: "https://www.linkedin.com/in/jinixchacko", external: true },
     { label: "GitHub", href: "https://github.com/Jin-ix", external: true },
